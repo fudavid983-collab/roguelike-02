@@ -186,13 +186,25 @@
     c.fillText(text,x,y);
   }
 
-  function hostile(canvas, model) {
+  function hostile(canvas, model, angry = false) {
     const c = canvas.getContext('2d');
     c.clearRect(0,0,320,220);
     const boss = model === 'beacon', moth = model === 'moth', elite = model === 'warden';
     const edge = '#181821', trim = '#e9a374', mid = boss ? '#773f51' : '#754d46';
     const light = boss ? '#ab6373' : '#ae7356';
     glow(c,157,136,124,boss ? '#f45d9738' : '#ff713b33');
+    if (angry) {
+      glow(c,163,74,104,'#e45dbe92');
+      for (const direction of [-1,1]) {
+        c.save();
+        c.translate(163, 63);
+        c.scale(direction, 1);
+        const arc = [[6,-26],[28,-43],[50,-13],[44,-3],[79,7],[68,18],[111,35]];
+        line(c, arc, '#f774ce66', 9);
+        line(c, arc, '#ffe4fd', 2.5);
+        c.restore();
+      }
+    }
     polygon(c,[[25,186],[107,166],[261,173],[305,197],[63,206]],'#10141ca3');
     const leg = (a,b,d,f) => {
       line(c,[a,b,d,f],edge,16);
@@ -216,8 +228,8 @@
       const y = boss ? 11 : 36;
       polygon(c,[[126,102],[135,y+34],[151,y+15],[163,y],[175,y+15],[192,y+34],[209,104]],mid,edge,4);
       polygon(c,[[163,y+7],[150,y+36],[156,87],[168,89],[178,y+40]],light,trim,2);
-      glow(c,163,y+30,36,'#ff878cb2');
-      circle(c,163,y+30,5,'#ffddd1');
+      glow(c,163,y+30,angry ? 60 : 36,angry ? '#ff77e1e0' : '#ff878cb2');
+      circle(c,163,y+30,angry ? 8 : 5,'#ffddd1');
       line(c,[[122,92],[105,y+44],[125,y+48]],trim,4);
       line(c,[[203,94],[226,y+44],[207,y+48]],trim,4);
     }
@@ -243,6 +255,46 @@
     Signal: ['#564524','#e9b964','#fff0a8']
   };
 
+  function moduleArt(canvas, id) {
+    const c = canvas.getContext('2d');
+    const steam = id === 'economizer';
+    const trim = steam ? '#ebae6d' : '#92d6c5';
+    const fill = steam ? '#694935' : '#345b59';
+    c.fillStyle = '#15252c';
+    c.fillRect(0, 0, 240, 104);
+    glow(c, 120, 54, 93, trim + '5b');
+    for (let x = 0; x < 240; x += 12) line(c, [[x,0],[x,104]], trim + '25');
+    for (let y = 8; y < 104; y += 12) line(c, [[0,y],[240,y]], trim + '25');
+    const rim = '#15222a';
+    if (steam) {
+      for (let i = 0; i < 3; i++) {
+        const x = 70 + 34 * i;
+        polygon(c, [[x,33],[x+20,24],[x+33,32],[x+33,77],[x+19,88],[x,80]], fill, rim, 4);
+        line(c, [[x+4,35],[x+19,29],[x+29,34]], trim, 2);
+        for (let y = 44; y < 79; y += 10) line(c, [[x+4,y],[x+19,y+4],[x+29,y-1]], trim, 2);
+      }
+      line(c, [[58,49],[58,19],[111,19],[111,28]], rim, 10);
+      line(c, [[58,49],[58,19],[111,19],[111,28]], trim, 4);
+      line(c, [[169,75],[187,75],[187,53]], trim, 5);
+    } else {
+      for (const y of [31, 72]) {
+        line(c, [[57,52],[77,y],[91,y]], rim, 11);
+        line(c, [[57,52],[77,y],[91,y]], trim, 4);
+        line(c, [[146,y],[164,y],[185,52]], trim, 4);
+      }
+      circle(c, 120, 52, 41, rim);
+      circle(c, 120, 52, 35, trim);
+      circle(c, 120, 52, 30, fill);
+      for (let i = 0; i < 8; i++) {
+        const angle = Math.PI * i / 4;
+        line(c, [[120 + 12 * Math.cos(angle),52 + 12 * Math.sin(angle)],
+          [120 + 29 * Math.cos(angle),52 + 29 * Math.sin(angle)]], trim, 5);
+      }
+      circle(c, 120, 52, 12, rim);
+      circle(c, 120, 52, 7, '#c5fff0');
+    }
+  }
+
   function cardArt(canvas, card) {
     const c = canvas.getContext('2d');
     const [base, ink, shine] = palette[card.kind];
@@ -260,7 +312,28 @@
     }
     c.save();
     c.translate(100,46);
-    if (card.art === 'bulkhead') {
+    if (card.art === 'lance') {
+      glow(c, 12, -3, 50, '#ffbb775c');
+      polygon(c, [[-57,24],[-31,-2],[24,-21],[57,-14],[35,6],[-26,30]], ink, '#192327', 4);
+      polygon(c, [[-29,5],[20,-15],[39,-12],[22,0],[-27,19]], base, shine, 2);
+      for (let i = 0; i < 3; i++) {
+        const x = -23 + i * 12, y = 12 - i * 5;
+        circle(c, x, y, 6, '#21222a');
+        circle(c, x, y, 3, shine);
+      }
+      line(c, [[20,8],[42,-1],[57,-18]], shine, 3);
+      line(c, [[46,3],[76,-11]], ink, 2);
+      line(c, [[48,-19],[71,-29]], shine, 2);
+    } else if (card.art === 'valve') {
+      polygon(c, [[-42,-12],[42,-12],[42,15],[-42,15]], base, ink, 3);
+      circle(c, 0, 0, 29, '#152025');
+      circle(c, 0, 0, 23, ink);
+      circle(c, 0, 0, 17, base);
+      line(c, [[0,-17],[0,17]], shine, 5);
+      line(c, [[-15,-8],[15,8]], shine, 5);
+      line(c, [[15,-8],[-15,8]], shine, 5);
+      circle(c, 0, 0, 6, shine);
+    } else if (card.art === 'bulkhead') {
       polygon(c,[[-28,-28],[1,-36],[30,-22],[28,19],[4,37],[-25,22]],ink,'#152025',4);
       polygon(c,[[-22,-19],[0,-26],[22,-16],[21,13],[4,26],[-19,15]],base,shine,2);
       line(c,[[0,-24],[1,25]],ink,3);
@@ -289,5 +362,5 @@
     c.restore();
   }
 
-  globalThis.CinderArt = { landscape, engine, hostile, cardArt };
+  globalThis.CinderArt = { landscape, engine, hostile, cardArt, moduleArt };
 })();

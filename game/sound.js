@@ -49,6 +49,7 @@
       Guard: [290, 113, .20, .10, 'triangle'],
       Signal: [390, 710, .23, .07, 'sine'],
       enemy: [100, 32, .34, .14, 'sawtooth'],
+      jam: [340, 46, .44, .12, 'sawtooth'],
       travel: [160, 260, .37, .09, 'triangle'],
       won: [246, 493, .71, .10, 'sine']
     };

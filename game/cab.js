@@ -23,11 +23,15 @@
     button.type = 'button';
     button.className = 'card ' + card.kind.toLowerCase();
     if (!reward && card.cost > run.energy) button.classList.add('unaffordable');
+    const boosted = !reward && railway.canBoost(run, card);
+    const marked = !reward && card.burnMark && run.enemy.marked;
+    const ready = boosted ? 'Boost ready' : marked ? 'Mark ready' : '';
+    if (ready) button.classList.add('combo-ready');
     button.dataset.card = id;
-    button.setAttribute('aria-label', card.name + ', ' + card.cost + ' energy. ' + card.text);
+    button.setAttribute('aria-label', card.name + ', ' + card.cost + ' energy. ' + card.text + (ready ? ' ' + ready + '.' : ''));
     if (!reward) button.disabled = card.cost > run.energy;
     button.innerHTML =
-      '<span class="card-top"><span class="cost">' + card.cost + '</span><span>' + card.kind + '</span>' +
+      '<span class="card-top"><span class="cost">' + card.cost + '</span><span>' + (ready || card.kind) + '</span>' +
       (reward ? '' : '<kbd>' + (index + 1) + '</kbd>') + '</span>' +
       '<canvas width="200" height="90" aria-hidden="true"></canvas>' +
       '<span class="card-copy"><strong>' + card.name + '</strong><span>' + card.text + '</span></span>';
@@ -54,21 +58,29 @@
     if (paintedRoom !== run.room.id) {
       paintedRoom = run.room.id;
       art.landscape($('terrain'), ['elite', 'boss'].includes(run.room.kind));
-      if (enemy) art.hostile($('enemy'), enemy.model);
     }
     $('actors').hidden = !enemy;
     $('enemy').classList.toggle('defeated', Boolean(enemy && !enemy.hp));
-    $('intent').hidden = Boolean(enemy && !enemy.hp);
+    $('intent').hidden = !fighting;
     $('engine-info').innerHTML = vitals('Engine 07', run.hp, run.maxHp, run.block);
+    $('field').classList.remove('enraged');
     if (enemy) {
       $('enemy-info').innerHTML = vitals(enemy.name, enemy.hp, enemy.maxHp, enemy.block, enemy.marked, true);
       const intent = railway.intent(enemy);
-      const verb = { attack: 'ATTACK', guard: 'FORTIFY', surge: 'OVERLOAD' }[intent.kind];
+      const angry = fighting && intent.angry;
+      $('field').classList.toggle('enraged', angry);
+      const enemyArt = enemy.model + (angry ? '-angry' : '');
+      if ($('enemy').dataset.model !== enemyArt) {
+        art.hostile($('enemy'), enemy.model, angry);
+        $('enemy').dataset.model = enemyArt;
+      }
+      const verb = { attack: 'ATTACK', guard: 'FORTIFY', surge: 'OVERLOAD', jam: 'JAM' }[intent.kind];
       $('intent').className = 'intent ' + intent.kind;
       const intentLabel = intent.angry ? 'ENRAGED INTENT' : 'ENEMY INTENT';
       $('intent').title = intent.steam ? 'Overload bonus: +' + intent.steam + ' to attacks.' : verb;
       $('intent').innerHTML = '<small>' + intentLabel + '</small><strong>' +
-        (intent.kind === 'guard' ? '▣' : '↯') + ' ' + intent.number + ' ' + verb + '</strong>';
+        (intent.kind === 'guard' ? '▣' : '↯') + ' ' + intent.number + ' ' + verb + '</strong>' +
+        (intent.drain ? '<span>Vents up to ' + intent.drain + ' Pressure</span>' : '');
     }
     $('status').textContent = fighting ? run.log[0] : run.phase === 'map' ? 'Choose the next signal on the route.' : 'Engine hull ' + run.hp + ' / ' + run.maxHp;
     $('round').textContent = fighting ? 'TURN ' + String(run.turn).padStart(2, '0') : '';
@@ -76,6 +88,18 @@
       run.maxEnergy + ' PER TURN</small></div>';
     $('deck').innerHTML = 'Deck <strong>' + run.deck.length + '</strong>';
     $('piles').textContent = fighting ? 'Draw ' + run.draw.length + '  /  Discard ' + run.discard.length : '';
+    $('pressure').hidden = !fighting;
+    if (fighting) {
+      let pips = '';
+      for (let i = 0; i < railway.pressureCap; i++) pips += '<i' + (i < run.pressure ? ' class="filled"' : '') + '></i>';
+      const module = railway.modules[run.module];
+      $('pressure').innerHTML = '<div class="pressure-meter"><strong>Pressure <span>' + run.pressure + '/' + railway.pressureCap +
+        '</span></strong><span class="pressure-pips" aria-hidden="true">' + pips + '</span></div>' +
+        '<small>Bank up to ' + railway.bankLimit(run) + ' spare energy</small>' +
+        (module ? '<span class="fitted-module"><strong>' + module.name + '</strong><small>' +
+         (module.markPressure ? (run.dynamoUsed ? 'Used this turn' : '+1 Pressure on first Mark spent') : 'Bank limit +1') +
+         '</small></span>' : '');
+    }
     $('hand').replaceChildren(...(fighting ? run.hand.map((id, index) => cardButton(id, index)) : []));
     $('hand').style.setProperty('--hand-count', Math.max(5, run.hand?.length || 0));
     $('end-turn').disabled = !fighting;
@@ -108,16 +132,18 @@
     }
     if (result.block) floatText('+' + result.block + ' BLOCK', 'player-side');
     if (run.phase !== 'battle') queuePhase();
+    return true;
   }
 
   function endTurn() {
     if (transition) return;
     const result = railway.endTurn(run);
     if (!result) return;
-    sound.cue(result.kind === 'guard' ? 'Guard' : 'enemy');
+    sound.cue({ guard: 'Guard', jam: 'jam' }[result.kind] || 'enemy');
     render();
     if (result.kind !== 'guard') {
-      floatText(result.damage ? '−' + result.damage : 'BLOCKED', 'player-side');
+      const feedback = result.damage ? '−' + result.damage : 'BLOCKED';
+      floatText(feedback + (result.drained ? ' / −' + result.drained + ' PRESSURE' : ''), 'player-side');
       if (result.damage) impact($('engine'), -5);
     }
     if (run.phase !== 'battle') queuePhase();
@@ -212,7 +238,31 @@
     if (!railway.chooseReward(run, id)) return;
     sound.cue('Signal');
     render();
-    showMap();
+    showPhase();
+  }
+
+  function showModules() {
+    showPanel('module', 'SWITCHYARD WORKSHOP', 'Fit a locomotive module',
+      '<p class="dialog-note">Choose one permanent module for this run.</p><div class="module-options"></div>', true);
+    const choices = $('dialog-body').querySelector('.module-options');
+    for (const [id, module] of Object.entries(railway.modules)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'module-choice ' + id;
+      button.dataset.module = id;
+      button.innerHTML = '<canvas width="240" height="104" aria-hidden="true"></canvas>' +
+        '<span class="eyebrow">' + module.label + '</span><strong>' + module.name + '</strong>' +
+        '<span>' + module.text + '</span>';
+      art.moduleArt(button.querySelector('canvas'), id);
+      button.onclick = () => {
+        if (!railway.installModule(run, id)) return;
+        sound.cue('travel');
+        render();
+        showMap();
+      };
+      choices.append(button);
+    }
+    choices.querySelector('button').focus({ preventScroll: true });
   }
 
   function showPhase() {
@@ -231,6 +281,9 @@
         break;
       case 'map':
         showMap();
+        break;
+      case 'module':
+        showModules();
         break;
       case 'rest':
         showPanel('rest', 'SERVICE BAY', 'Back in the shed',
@@ -253,7 +306,8 @@
     if (win) sound.cue('won');
     showPanel('results', win ? 'LINE OPEN · VICTORY' : 'SIGNAL LOST · DEFEAT', win ? 'The line is yours.' : 'Engine 07 is down.',
       '<p class="dialog-note">' + (win ? 'The Black Beacon falls silent. The way through is clear.' : 'Your run ended at ' + run.room.name + '.') +
-      '</p><dl class="run-stats"><div><dt>Sector</dt><dd>' + (run.depth + 1) + ' / 6</dd></div><div><dt>Hostiles down</dt><dd>' + run.kills +
+      '</p>' + (run.module ? '<p class="result-module">Fitted module · ' + railway.modules[run.module].name + '</p>' : '') +
+      '<dl class="run-stats"><div><dt>Sector</dt><dd>' + (run.depth + 1) + ' / 6</dd></div><div><dt>Hostiles down</dt><dd>' + run.kills +
       '</dd></div><div><dt>Cards played</dt><dd>' + run.played + '</dd></div></dl><div class="service-actions">' +
       '<button id="restart" class="primary">New run</button><button id="retry" class="tool">Replay seed ' + formatSeed(run.seed) + '</button></div>', true);
     $('restart').onclick = () => restart(freshSeed());
@@ -272,10 +326,11 @@
   function showGuide() {
     showPanel('guide', 'ENGINE 07 FIELD GUIDE', 'Keep the line alive',
       '<p class="dialog-note">Take the Black Beacon offline before Engine 07 loses its hull.</p>' +
-      '<dl class="guide"><div><dt>01 · Read the intent</dt><dd>Attack deals the shown damage. Fortify adds enemy block. Overload hits and adds 2 to later attacks.</dd></div>' +
+      '<dl class="guide"><div><dt>01 · Read the intent</dt><dd>Attack deals the shown damage. Fortify adds enemy block. Overload hits and adds 2 to later attacks. At half hull the Beacon can Jam, draining up to 2 Pressure after you bank.</dd></div>' +
       '<div><dt>02 · Spend energy</dt><dd>Click cards or press 1–8. End turn to discard your hand. Your next turn resets block and energy and draws 5. The discard pile reshuffles when the draw pile runs out.</dd></div>' +
       '<div><dt>03 · Mark and strike</dt><dd>Signal Flare marks an enemy. Boiler Ram and other cards with a Marked bonus consume that mark for extra damage.</dd></div>' +
-      '<div><dt>04 · Pick your route</dt><dd>Draft a card after battles or salvage. Elites add 1 energy per turn. Service bays repair or refit. The Beacon enrages at half hull.</dd></div></dl>');
+      '<div><dt>04 · Build Pressure</dt><dd>End a turn with spare energy to bank up to 2 Pressure. Stoke adds 1. Steam Lance automatically spends 2 to hit harder. Pressure resets each battle.</dd></div>' +
+      '<div><dt>05 · Pick your route</dt><dd>Choose a permanent module after Switchyard. Draft a card after battles or salvage. Elites add 1 energy per turn. Service bays repair or refit.</dd></div></dl>');
   }
 
   function showDeck() {
@@ -304,7 +359,9 @@
       if (key === 'm' && $('dialog').dataset.panel === 'map' && !$('close').hidden) $('dialog').close();
       return;
     }
-    if (/^[1-8]$/.test(key)) playCard(Number(key) - 1);
+    if (/^[1-8]$/.test(key)) {
+      if (playCard(Number(key) - 1) && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+    }
     else if (key === ' ' && !(document.activeElement instanceof HTMLButtonElement)) {
       event.preventDefault();
       endTurn();
