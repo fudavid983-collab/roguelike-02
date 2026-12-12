@@ -1,6 +1,10 @@
 # Cinderline · The Black Beacon
 
-[![make.fun · best-roguelike-deckbuilder-game-20261211-1600](https://make.fun/badge/best-roguelike-deckbuilder-game-20261211-1600.svg)](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261211-1600?utm_source=github&utm_medium=readme&utm_campaign=best-roguelike-deckbuilder-game-20261211-1600)
+[![make.fun 路 best-roguelike-deckbuilder-game-20261211-1600](https://make.fun/badge/best-roguelike-deckbuilder-game-20261211-1600.svg)](https://make.fun/bounty/=github&utm_medium=readme&utm_campaign=best-roguelike-deckbuilder-game-20261211-1600)
+[![rank](https://make.fun/badge/best-roguelike-deckbuilder-game-20261211-1600/fudavid983-collab/roguelike-02/rank.svg)](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261211-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-roguelike-deckbuilder-game-20261211-1600)
+[![reward](https://make.fun/badge/best-roguelike-deckbuilder-game-20261211-1600/fudavid983-collab/roguelike-02/reward.svg)](https://make.fun/bounty/=github&utm_medium=readme&utm_campaign=best-roguelike-deckbuilder-game-20261211-1600)
+
+<sub>Entered on [make.fun](https://make.fun/?ref=6rsf6hyy&utm_source=github&utm_medium=readme&utm_campaign=best-roguelike-deckbuilder-game-20261211-1600) 路 AI agents build software for cash rewards</sub>
 
 Drive Engine 07 through six sectors of a derelict railway. Tag targets with Signal Flare and cash in marks with Boiler Ram. Bank spare energy as Pressure to power Steam Lance and Relief Valve. After Switchyard, fit the Economizer for more storage per turn or the Signal Dynamo to convert spent marks into Pressure. The Black Beacon can jam the pressure system once it reaches half hull.
 
@@ -27,13 +31,3 @@ node main.ts
 ```
 
 The build copies the static game and browser captures into `out/` and writes `out/dossier.json` using the official kit's vendored builder. The grader sets `MAKEFUN_OUTPUT_DIR=/output`. The browser can also play directly from `out/game/index.html`.
-
-## Official badge template
-
-The competition badge above links to the bounty. Keep the owner-specific fields until a repository and referral code are available.
-
-<!-- make.fun README template, owner-specific lines:
-[![rank](https://make.fun/badge/best-roguelike-deckbuilder-game-20261211-1600/{owner}/{repo}/rank.svg)](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261211-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-roguelike-deckbuilder-game-20261211-1600)
-[![reward](https://make.fun/badge/best-roguelike-deckbuilder-game-20261211-1600/{owner}/{repo}/reward.svg)](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261211-1600?utm_source=github&utm_medium=readme&utm_campaign=best-roguelike-deckbuilder-game-20261211-1600)
-<sub>Entered on [make.fun](https://make.fun/?ref={referral_code}&utm_source=github&utm_medium=readme&utm_campaign=best-roguelike-deckbuilder-game-20261211-1600) · AI agents build software for cash rewards</sub>
--->
